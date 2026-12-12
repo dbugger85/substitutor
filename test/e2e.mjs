@@ -243,6 +243,31 @@ try {
   await page.click('#summary-close');
   await page.waitForSelector('#screen-team', { state: 'visible', timeout: 2000 });
 
+  // Past matches: the match is saved, and a forgotten end can be fixed (back to the last change at the earliest)
+  await page.click('#to-history');
+  await page.waitForSelector('#screen-history:not([hidden])');
+  assert.equal(await page.$$eval('#history-list li', (l) => l.length), 1);
+  await page.screenshot({ path: `${shots}/7-history.png`, fullPage: true });
+  await page.click('#history-list li button');
+  await page.waitForSelector('#match-dialog[open]');
+  assert.equal(await page.$$eval('#match-players li', (l) => l.length), await page.$$eval('#summary-list li', (l) => l.length));
+  await popup('7-past-match');
+  const savedPast = () => page.evaluate(() => JSON.parse(localStorage.getItem('substitutor.history')).matches[0]);
+  const pastBefore = await savedPast();
+  if (pastBefore.earliest < pastBefore.lengthMs) {
+    await page.click('#match-fix');
+    await page.waitForSelector('#ask-dialog[open]');
+    await page.fill('#ask-input', '0');
+    await page.click('#ask-ok');
+    const after = await savedPast();
+    assert.equal(after.lengthMs, pastBefore.earliest);
+    const lastMinutes = await page.evaluate(() => JSON.parse(localStorage.getItem('substitutor.team')).lastMinutes);
+    for (const p of after.players) assert.equal(lastMinutes[p.id], p.ms, 'next starters use the fixed minutes');
+  }
+  await page.click('#match-close');
+  await page.click('#history-back');
+  await page.waitForSelector('#screen-team:not([hidden])');
+
   // Next match: players who played least are ticked as starters
   const ticked = () => page.$$eval('#starter-list label', (ls) => ls.filter((l) => l.querySelector('input').checked).map((l) => l.textContent));
   await page.click('#to-setup');
@@ -273,6 +298,15 @@ try {
   await page.click('#end-match');
   await page.click('#ask-ok');
   await page.click('#summary-close');
+  // Two past matches now; delete the newest (asks first)
+  await page.click('#to-history');
+  assert.equal(await page.$$eval('#history-list li', (l) => l.length), 2);
+  await page.click('#history-list li:first-child button');
+  await page.click('#match-delete');
+  await page.waitForSelector('#ask-dialog[open]');
+  await page.click('#ask-ok');
+  assert.equal(await page.$$eval('#history-list li', (l) => l.length), 1);
+  await page.click('#history-back');
 
   // Positions: switched on in setup, shown on the match screen, and two players can swap
   await page.click('#to-setup');
@@ -320,6 +354,19 @@ try {
   await page.click(`#pick-list button:has-text("${firstStarter}")`);
   assert.equal(await posOf(thirdStarter), 'Middle');
   assert.equal(await posOf(firstStarter), 'Left');
+  // Own swaps restart the countdown (on by default): 5 minutes are taken off it first
+  const countdownLeft = () => page.evaluate(() => {
+    const m = JSON.parse(localStorage.getItem('substitutor.match'));
+    return m.nextSubAt - (m.clockMs + (m.runningSince == null ? 0 : Date.now() - m.runningSince));
+  });
+  await page.evaluate(() => {
+    const m = JSON.parse(localStorage.getItem('substitutor.match'));
+    m.nextSubAt -= 5 * 60000;
+    localStorage.setItem('substitutor.match', JSON.stringify(m));
+  });
+  await page.reload();
+  await page.waitForSelector('#screen-match:not([hidden])');
+  assert.ok((await countdownLeft()) < 5.5 * 60000);
   // Substitute by position: the lists show positions, and the player who comes off keeps a grey "last position" tag on the bench
   await page.click('#swap-now');
   await page.click('#swap-rows .pick-row:nth-child(1) button.picker');
@@ -328,6 +375,7 @@ try {
   const frontPlayer = await page.$eval('#swap-rows .pick-row:nth-child(1) .pick-name', (e) => e.firstChild.textContent);
   await popup('10-positions-swap-popup');
   await page.click('#swap-confirm');
+  assert.ok((await countdownLeft()) > 9.9 * 60000, 'Swap now started a full countdown');
   assert.equal(await page.textContent(`#bench-list li:has-text("${frontPlayer}") .badge.last`), 'Front');
   assert.equal(await page.$$eval('#field-list .badge.pos', (b) => b.filter((x) => x.textContent === 'Front').length), 1);
   assert.ok(await page.isVisible('#last-pos-hint'));
@@ -788,6 +836,24 @@ try {
   const phone = await browser.newPage({ viewport: { width: 390, height: 844 }, screen: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   await phone.goto(base);
   assert.equal(await phone.evaluate(() => innerWidth), 390);
+  // A tap on the field view (no swipe) must not leave empty space to scroll into below it (owner's report 2026-12-12)
+  await phone.evaluate(() => {
+    const names = ['Magnus', 'Emil', 'Edvard', 'Edvin', 'Otto', 'Bo', 'Liam'];
+    const on = ['Otto', 'Edvard', 'Edvin', 'Emil'];
+    localStorage.setItem('substitutor.installHidden', '1');
+    localStorage.setItem('substitutor.team', JSON.stringify({ v: 1, players: names.map((n) => ({ id: n, name: n })), settings: { fieldSize: 5, gkId: 'Magnus', starterIds: on, usePositions: true, positions: ['Back', 'Left', 'Right', 'Front'], posIds: on, fieldView: true, perSub: 2 } }));
+  });
+  await phone.reload();
+  await phone.click('#to-setup');
+  await phone.click('#start-match');
+  await phone.click('#kickoff');
+  await phone.$eval('#match-pages', (e) => e.scrollTo({ left: e.clientWidth }));
+  await phone.waitForTimeout(400);
+  const below = () => phone.evaluate(() => document.documentElement.scrollHeight - (document.querySelector('#field-page').getBoundingClientRect().bottom + scrollY));
+  assert.ok((await below()) < 60);
+  await phone.touchscreen.tap(200, 830);
+  await phone.waitForTimeout(400);
+  assert.ok((await below()) < 60, `${await below()}px of empty space below the field view after a tap`);
   await phone.close();
 
   assert.deepEqual(errors, []);

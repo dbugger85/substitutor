@@ -228,8 +228,26 @@ export const NO = {
   // Summary
   'Match over': 'Kampen er over',
   'Minutes played:': 'Spilte minutter:',
-  'Next match, the players who played least will be suggested to start.': 'Neste kamp blir de som spilte minst, foreslått som startspillere.',
+  'Next match, the players who played least will be suggested to start. The match is saved in Past matches': 'Neste kamp blir de som spilte minst, foreslått som startspillere. Kampen er lagret under Tidligere kamper',
   Close: 'Lukk',
+
+  // Past matches
+  'Past matches': 'Tidligere kamper',
+  'No matches yet. Every match you end is saved here': 'Ingen kamper ennå. Hver kamp du avslutter, lagres her',
+  'Against {name}': 'Mot {name}',
+  Match: 'Kamp',
+  'Fix the end time': 'Rett sluttiden',
+  'Delete match': 'Slett kampen',
+  'The clock said {length}. When did the match really end? Those on the field at the end lose the extra time (530 = 5:30)': 'Klokka viste {length}. Når sluttet kampen egentlig? De som var på banen til slutt, mister den ekstra tiden (530 = 5:30)',
+  'Type a time like 50:00 or 5000': 'Skriv en tid som 50:00 eller 5000',
+  'Set to {time}: not before the last substitution or goal': 'Satt til {time}: ikke før siste bytte eller mål',
+  'Delete this match?': 'Slette denne kampen?',
+  'Match deleted': 'Kampen er slettet',
+  'Match setup loaded. Check it, then tap Finish match setup': 'Kampoppsettet er lastet inn. Sjekk det, og trykk på Fullfør kampoppsett',
+
+  // Own swaps restart the countdown (owner's wish 2026-12-12)
+  'Own swaps restart the countdown': 'Egne bytter starter nedtellingen på nytt',
+  'Swap now, or a swap you make on a player': 'Bytt nå, eller et bytte du gjør på en spiller',
 
   // Moving to another phone
   'Link copied. Send it to the other phone and open it there.': 'Lenken er kopiert. Send den til den andre mobilen og åpne den der.',

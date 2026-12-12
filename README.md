@@ -76,10 +76,10 @@ Tapping a number box selects its number, so you just type the new one. Your setu
 
 **Other buttons and options:**
 - **⚙** (top right) opens the match settings: minutes between substitutions (from the next substitution; ↻ starts it now), players per substitution, showing who swaps next, swap automatically and glove mode, the score (names and cards), positions on or off, their names and rotating them, and the field view with its sport and colour. Changes apply at once and are remembered for the next match; **Cancel** undoes everything changed since you opened it. The number of players on the field and the goalkeeper aren't here: use Add player, Remove from match or Make goalkeeper.
-- **Swap now** swaps players at any time, without changing the countdown.
+- **Swap now** swaps players at any time. It starts the countdown again from the full time, like a planned substitution; untick **Own swaps restart the countdown** in setup or ⚙ to keep the countdown running instead. The same goes for swaps you make by tapping a player.
 - **Tap a player** to substitute them now, take them off injured, make them goalkeeper, change position, rename them, or remove them from the match.
 - **Add player** (under the bench) is for a late arrival, who comes on at the next substitution.
-- **End match** shows the minutes each player played.
+- **End match** shows the minutes each player played, and saves the match in **Past matches**.
 - **Move to another phone** (see below).
 
 **What the times mean:**
@@ -94,7 +94,7 @@ Tapping a number box selects its number, so you just type the new one. Your setu
 - Bench players show where they last played in a grey tag. The swap lists show positions too, so you can bring on someone for a particular position.
 
 **Field view** (if switched on): **swipe left** on the match screen to see a field with every position and who plays there, the bench below it (beside it on an iPad upright), and a smaller clock. It's handy for showing the kids. Swipe right, or tap the dots at the top, to go back.
-- **Tap a player and choose Swap with…** (the first option) to swap by tapping, like in Fantasy Premier League: the player is highlighted and everyone they can swap with gets a ring. Tap another position to swap places (the goalkeeper too), or a bench player to substitute them straight away. You can also start from a bench player. Tap **Cancel** (bottom right on the field) or the empty field to stop. The countdown isn't restarted.
+- **Tap a player and choose Swap with…** (the first option) to swap by tapping, like in Fantasy Premier League: the player is highlighted and everyone they can swap with gets a ring. Tap another position to swap places (the goalkeeper too), or a bench player to substitute them straight away. You can also start from a bench player. Tap **Cancel** (bottom right on the field) or the empty field to stop. The countdown starts again from the full time when someone comes on from the bench (unless **Own swaps restart the countdown** is off).
 - **Press and hold** a position to arrange them. They wiggle like app icons on an iPhone, and you can drag any of them where you want.
 - The positions start where their names suggest: "Spiss", "Striker" or "ST" at the front, "Høyre back" or "RB" at the back on the right, "Venstre kant" or "LW" out on the left, and so on. English and Norwegian names and the usual short forms work, for every sport: in handball "fløy" and "strek" go up front and a "back" in the middle; in ice hockey C, LW and RW are forwards and LD and RD defenders. Names it doesn't recognise start in the middle.
 - Tap **Done**, or an empty part of the field, when you've finished. The layout is remembered for the next match. If you rename a position, it moves back to where its new name suggests.
@@ -109,6 +109,19 @@ Tapping a number box selects its number, so you just type the new one. Your setu
 - **Sideways:** the match list and the field are side by side, so there's no swiping. The field gets a little more room. The clock is one compact row (↻ next to the countdown), and the clock, its buttons and the field stay put: only the list of players scrolls, if it doesn't fit. Its bench is left out, since the list next to it shows the bench. Press and hold a position to arrange them, as on a phone.
 - **Upright:** one column using the full width. Everything is a little bigger than on a phone, but never so big that you see fewer players than on a phone. The field view is one swipe away, as on a phone.
 - The same applies to Android tablets, and to a wide computer window (side by side, normal size).
+
+## Past matches
+
+Every match you end is saved on the phone. Tap **Past matches** on the Players screen to see them, newest first, with the date, the opponent, the score and how long the match lasted. Tap a match to see each player's minutes and who scored.
+
+- **Fix the end time** is for when you forgot to end the match: type when it really ended (`5000` or `50:00`). The players who were on the field at the end lose the extra time. It can't go earlier than the last substitution or goal. If it's the latest match, next match's suggested starters use the fixed minutes.
+- **Delete match** removes it (it asks first).
+
+Past matches stay on this phone. They aren't sent with **Share team** or **Move to another phone**.
+
+## Set up a match with Claude
+
+The `skill/substitutor-setup` folder is a skill for Claude. Tell Claude the squad, who's in goal, who starts and where, the opponent and any settings, and it gives you a link. Tap it on your phone and Match setup opens, filled in; check it and tap **Finish match setup**. The link replaces the team saved on that phone (past matches stay).
 
 ## How substitutions are chosen
 

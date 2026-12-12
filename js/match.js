@@ -548,3 +548,35 @@ export function suggestStarters(players, lastMinutes, gkId, count) {
     .slice(0, Math.max(0, count))
     .map(({ p }) => p.id);
 }
+
+// ---------- match history (owner's wish 2026-12-12) ----------
+// A finished match as kept in the history: when it ended, the names, the score, its length
+// and each player's minutes. `on` marks who was on the field (or in goal) at the end, and
+// `earliest` is the last change of players or event: the end time can be corrected back to
+// there (the coach forgot to end the match), taking the extra time off those who were on.
+export function historyEntry(match, t, { endedAt = Date.now(), teamName = '', opponent = '', withScore = false } = {}) {
+  const events = (match.events ?? []).filter((e) => e.t <= t).map((e) => ({ ...e, name: match.players.find((p) => p.id === e.playerId)?.name ?? null }));
+  return {
+    id: newId(),
+    endedAt,
+    teamName,
+    opponent,
+    score: withScore ? score(match) : null,
+    lengthMs: t,
+    earliest: Math.max(earliestTime(match), ...events.map((e) => e.t)),
+    players: match.players.map((p) => ({ id: p.id, name: p.name, ms: fieldTime(p, t), on: onPitch(p.status) })),
+    events,
+  };
+}
+
+// The real end of a match that ran on: never before `earliest`, never later than it was.
+export function correctEnd(entry, endMs) {
+  const end = Math.min(entry.lengthMs, Math.max(entry.earliest, Math.round(endMs)));
+  const cut = entry.lengthMs - end;
+  for (const p of entry.players) if (p.on) p.ms = Math.max(0, p.ms - cut);
+  entry.lengthMs = end;
+  return end;
+}
+
+// The minutes of a history entry, in the shape used to suggest the next starters.
+export const entryMinutes = (entry) => Object.fromEntries(entry.players.map((p) => [p.id, p.ms]));

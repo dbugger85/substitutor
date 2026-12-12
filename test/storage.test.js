@@ -10,6 +10,7 @@ test('withDefaults fills in missing settings and keeps the saved ones', () => {
   assert.equal(team.settings.autoSwap, false);
   assert.equal(team.settings.autoSwapSec, 10);
   assert.equal(team.settings.showNext, true);
+  assert.equal(team.settings.restartOnSwap, true);
   assert.equal(team.players.length, 1);
 });
 

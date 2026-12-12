@@ -91,6 +91,7 @@
         <p class="intro" data-t>Substitutor keeps track of playing time in kids’ matches and tells you who goes off and who comes on, so every player gets fair time on the field. For football, bandy, handball, ice hockey, floorball and futsal. Free, no sign-up, and it works without signal.</p>
       </div>
       <button id="to-setup" class="primary big" data-t>Set up match</button>
+      <button id="to-history" type="button" class="history-btn" hidden data-t>Past matches</button>
       <div class="share-links">
         <button id="share-team" type="button" class="link" data-t>Share team</button>
         <button id="paste-link" type="button" class="link" data-t>Paste a shared link</button>
@@ -105,6 +106,16 @@
         <button id="install-hide" type="button" class="icon" aria-label="Not now" data-t-label>✕</button>
       </div>
       <p class="source-link"><a href="https://github.com/dbugger85/substitutor" target="_blank" rel="noopener" data-t>Open source – help make it better on GitHub</a></p>
+    </section>
+
+    <!-- Past matches (owner's wish 2026-12-12): every finished match, newest first -->
+    <section id="screen-history" class="screen" hidden>
+      <h2 data-t>Past matches</h2>
+      <ul id="history-list" class="list history"></ul>
+      <p id="history-empty" class="muted" data-t>No matches yet. Every match you end is saved here</p>
+      <div class="row">
+        <button id="history-back" type="button" class="grow" data-t>Back</button>
+      </div>
     </section>
 
     <!-- Screen 2: match setup -->
@@ -151,6 +162,7 @@
         <input id="per-sub" type="number" min="1" inputmode="numeric">
       </label>
       <div class="choices show-next"><label><input id="show-next" type="checkbox"> <span><span data-t>Show who swaps next</span><span class="sub" data-t>Coloured pairs on the list and the field</span></span></label></div>
+      <div class="choices"><label><input id="restart-on-swap" type="checkbox"> <span><span data-t>Own swaps restart the countdown</span><span class="sub" data-t>Swap now, or a swap you make on a player</span></span></label></div>
       <!-- For cold hands (owner's wish 2026-11-02): substitutions without touching the screen, and big targets for gloves -->
       <div class="choices"><label><input id="auto-swap" type="checkbox"> <span><span data-t>Swap automatically</span><span class="sub" data-t>When it’s time, after a short countdown</span></span></label></div>
       <label id="auto-sec-row" class="field inline" hidden><span data-t>Seconds before it swaps</span>
@@ -328,8 +340,23 @@
     <p id="summary-events" class="muted small" hidden></p>
     <p class="muted"><span data-t>Match time</span> <span id="summary-time"></span>. <span data-t>Minutes played:</span></p>
     <ul id="summary-list" class="list"></ul>
-    <p class="muted small" data-t>Next match, the players who played least will be suggested to start.</p>
+    <p class="muted small" data-t>Next match, the players who played least will be suggested to start. The match is saved in Past matches</p>
     <button id="summary-close" type="button" class="primary big" data-t>Close</button>
+  </dialog>
+
+  <!-- One past match: details, fix the end time, delete -->
+  <dialog id="match-dialog">
+    <h2 id="match-title"></h2>
+    <p id="match-date" class="muted small"></p>
+    <p id="match-score" class="summary-score" hidden></p>
+    <p id="match-goals" class="muted small" hidden></p>
+    <p class="muted"><span data-t>Match time</span> <span id="match-length"></span>. <span data-t>Minutes played:</span></p>
+    <ul id="match-players" class="list"></ul>
+    <div class="stack match-actions">
+      <button id="match-fix" type="button" data-t>Fix the end time</button>
+      <button id="match-delete" type="button" class="danger" data-t>Delete match</button>
+      <button id="match-close" type="button" class="primary big" data-t>Close</button>
+    </div>
   </dialog>
 
   <!-- Match settings: the cog on the match screen. Changes apply at once. -->
@@ -344,6 +371,7 @@
       <input id="set-per-sub" type="number" min="1" inputmode="numeric">
     </label>
     <div class="choices show-next"><label><input id="set-show-next" type="checkbox"> <span><span data-t>Show who swaps next</span><span class="sub" data-t>Coloured pairs on the list and the field</span></span></label></div>
+    <div class="choices"><label><input id="set-restart-on-swap" type="checkbox"> <span><span data-t>Own swaps restart the countdown</span><span class="sub" data-t>Swap now, or a swap you make on a player</span></span></label></div>
     <!-- For cold hands (owner's wish 2026-11-02): substitutions without touching the screen, and big targets for gloves -->
     <div class="choices"><label><input id="set-auto-swap" type="checkbox"> <span><span data-t>Swap automatically</span><span class="sub" data-t>When it’s time, after a short countdown</span></span></label></div>
     <label id="set-auto-sec-row" class="field inline" hidden><span data-t>Seconds before it swaps</span>

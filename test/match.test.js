@@ -469,3 +469,30 @@ test('with rotate positions, the players up front come off together first; then 
   assert.deepEqual(spots(m), { 'Left back': 'E', 'Right back': 'F', 'Left front': 'A', 'Right front': 'B' });
   assert.deepEqual(offs(10 * MIN), ['A', 'B'], 'next time the backs who moved forward');
 });
+
+test('a finished match is kept with everyone’s minutes, and a forgotten end can be corrected', () => {
+  const m = newMatch(2);
+  M.startMatch(m, 0);
+  M.applySwaps(m, [{ offId: 'A', onId: 'E' }, { offId: 'B', onId: 'F' }], 20 * MIN);
+  M.addEvent(m, { id: 'g1', t: 30 * MIN, type: 'goal', playerId: 'E' });
+  // The coach forgot to end it: the clock ran to 95 minutes
+  const entry = M.historyEntry(m, 95 * MIN, { endedAt: 123, opponent: 'Lyn', withScore: true });
+  assert.equal(entry.lengthMs, 95 * MIN);
+  assert.deepEqual(entry.score, { us: 1, them: 0 });
+  assert.equal(entry.events[0].name, 'E');
+  assert.equal(entry.earliest, 30 * MIN); // the goal came after the last swap
+  const ms = (id) => entry.players.find((p) => p.id === id).ms / MIN;
+  assert.equal(ms('A'), 20);
+  assert.equal(ms('C'), 95);
+  // It really ended at 50:00: those on the field lose 45 minutes, those on the bench keep theirs
+  assert.equal(M.correctEnd(entry, 50 * MIN), 50 * MIN);
+  assert.equal(ms('A'), 20);
+  assert.equal(ms('C'), 50);
+  assert.equal(ms('E'), 30);
+  assert.equal(ms('GK'), 50);
+  assert.deepEqual(M.entryMinutes(entry).C, 50 * MIN);
+  // Not before the last change, and never later than it was
+  assert.equal(M.correctEnd(entry, 10 * MIN), 30 * MIN);
+  assert.equal(ms('C'), 30);
+  assert.equal(M.correctEnd(entry, 200 * MIN), 30 * MIN);
+});

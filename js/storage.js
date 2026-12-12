@@ -6,8 +6,9 @@ const THEME_KEY = 'substitutor.theme';
 const INSTALL_KEY = 'substitutor.installHidden';
 const KEYBOARD_KEY = 'substitutor.keyboard';
 const BENCH_KEY = 'substitutor.benchLeft';
+const HISTORY_KEY = 'substitutor.history';
 
-const DEFAULT_SETTINGS = { fieldSize: 5, intervalMin: 5, perSub: 1, gkId: null, starterIds: [], autoStarters: false, usePositions: false, positions: [], posIds: [], fieldView: false, rotatePositions: false, layout: {}, sport: 'football', pitchColor: null, showNext: true, autoSwap: false, autoSwapSec: 10, gloveMode: false, score: false, cards: false, teamName: '', opponent: '' };
+const DEFAULT_SETTINGS = { fieldSize: 5, intervalMin: 5, perSub: 1, gkId: null, starterIds: [], autoStarters: false, usePositions: false, positions: [], posIds: [], fieldView: false, rotatePositions: false, layout: {}, sport: 'football', pitchColor: null, showNext: true, restartOnSwap: true, autoSwap: false, autoSwapSec: 10, gloveMode: false, score: false, cards: false, teamName: '', opponent: '' };
 
 function read(key) {
   try {
@@ -37,6 +38,11 @@ export const loadTeam = () => withDefaults(read(TEAM_KEY) ?? { v: 1, players: []
 export const saveTeam = (team) => write(TEAM_KEY, team);
 export const loadMatch = () => read(MATCH_KEY);
 export const saveMatch = (match) => write(MATCH_KEY, match);
+
+// Finished matches, newest first (owner's wish 2026-12-12). Kept on this phone only, not in share links.
+const HISTORY_MAX = 200;
+export const loadHistory = () => read(HISTORY_KEY)?.matches ?? [];
+export const saveHistory = (matches) => write(HISTORY_KEY, { v: 1, matches: matches.slice(0, HISTORY_MAX) });
 
 export function clearMatch() {
   try {

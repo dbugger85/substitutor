@@ -37,7 +37,8 @@ export async function readLink(text) {
     if (data[0] === 'z') bytes = await pipe(bytes, DecompressionStream);
     else if (data[0] !== 'j') return null;
     const shared = JSON.parse(new TextDecoder().decode(bytes));
-    return isValid(shared) ? { team: shared.team, match: shared.match, at: shared.at } : null;
+    // open: 'setup' = a match setup made with Claude (the Substitutor skill): opens Match setup after loading
+    return isValid(shared) ? { team: shared.team, match: shared.match, at: shared.at, open: shared.open === 'setup' && !shared.match ? 'setup' : null } : null;
   } catch {
     return null;
   }

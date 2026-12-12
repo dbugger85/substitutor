@@ -1,6 +1,6 @@
 // Screens, buttons and popups. The match rules live in match.js.
 
-import { loadTeam, withDefaults, saveTeam, loadMatch, saveMatch, clearMatch, loadTheme, saveTheme, loadInstallHidden, saveInstallHidden, loadKeyboardSeen, saveKeyboardSeen, loadBenchLeft, saveBenchLeft } from './storage.js';
+import { loadTeam, withDefaults, saveTeam, loadMatch, saveMatch, clearMatch, loadTheme, saveTheme, loadInstallHidden, saveInstallHidden, loadKeyboardSeen, saveKeyboardSeen, loadBenchLeft, saveBenchLeft, loadHistory, saveHistory } from './storage.js';
 import * as M from './match.js';
 import { makeLink, readLink, hasShare } from './share.js';
 import { SPORTS, COLORS, sportOf, colorOf, defaultPositions, positionSuggestions, isDefaultLineup } from './pitch.js';
@@ -105,6 +105,7 @@ function renderTeam() {
   );
   $('team-empty').hidden = team.players.length > 0;
   $('to-setup').disabled = team.players.length < 2;
+  $('to-history').hidden = !loadHistory().length;
   $('share-team').hidden = !team.players.length;
 }
 
@@ -175,6 +176,7 @@ function renderSetup() {
   $('interval').value = s.intervalMin ?? '';
   $('per-sub').value = s.perSub ?? '';
   $('show-next').checked = s.showNext;
+  $('restart-on-swap').checked = s.restartOnSwap;
   renderColdOptions();
   renderScoreOptions();
 
@@ -516,6 +518,14 @@ for (const id of ['show-next', 'set-show-next']) {
     team.settings.showNext = e.target.checked;
     saveTeam(team);
     if (match) renderMatch();
+  });
+}
+
+// Own swaps (Swap now, a player's options, the field view) start a full countdown again: on by default (owner's wish 2026-12-12)
+for (const id of ['restart-on-swap', 'set-restart-on-swap']) {
+  $(id).addEventListener('change', (e) => {
+    team.settings.restartOnSwap = e.target.checked;
+    saveTeam(team);
   });
 }
 
@@ -861,8 +871,11 @@ function swapWith(target) {
   const t = now();
   change(() => {
     if (M.onPitch(a.status) && M.onPitch(target.status)) M.swapPositions(match, a.id, target.id, t);
-    else if (a.status === 'bench') M.applySwaps(match, [{ offId: target.id, onId: a.id }], t);
-    else M.applySwaps(match, [{ offId: a.id, onId: target.id }], t);
+    else {
+      if (a.status === 'bench') M.applySwaps(match, [{ offId: target.id, onId: a.id }], t);
+      else M.applySwaps(match, [{ offId: a.id, onId: target.id }], t);
+      if (team.settings.restartOnSwap) M.scheduleNext(match);
+    }
   });
 }
 
@@ -969,6 +982,17 @@ function openPages(toIndex = null) {
 }
 $('match-pages').addEventListener('touchstart', () => openPages(), { passive: true });
 $('match-pages').addEventListener('pointerdown', (e) => e.pointerType === 'mouse' || openPages());
+// A touch that didn't swipe (a tap on a player, or scrolling down) must not leave the box as tall as the list
+// (owner's report 2026-12-12: lots of empty scrolling under the field). Trimmed once the finger is up and the
+// pages are still, never mid-swipe.
+function settleAfterTouch() {
+  setTimeout(() => {
+    const pages = $('match-pages');
+    if (!fitTimer && Math.abs(pages.scrollLeft - pageIndex() * pages.clientWidth) < 2) fitPages();
+  }, 200);
+}
+$('match-pages').addEventListener('touchend', settleAfterTouch, { passive: true });
+$('match-pages').addEventListener('touchcancel', settleAfterTouch, { passive: true });
 function fitPages() {
   fitField();
   const pages = $('match-pages');
@@ -1026,6 +1050,7 @@ function openSettings() {
   $('set-per-sub').value = s.perSub;
   $('set-per-sub').max = Math.max(1, s.fieldSize - 1);
   $('set-show-next').checked = team.settings.showNext;
+  $('set-restart-on-swap').checked = team.settings.restartOnSwap;
   renderColdOptions();
   renderScoreOptions();
   renderSettingsPositions();
@@ -1259,6 +1284,9 @@ $('end-match').addEventListener('click', async () => {
       .map((p) => el('li', {}, [el('span', {}, p.name), el('span', { class: 'mins' }, fmt(M.fieldTime(p, t)))])),
   );
   team.lastMinutes = M.minutesPlayed(match, t);
+  // Kept in Past matches (not a match ended before it started)
+  // The names only with Score on (the opponent box is under Score), else it's just "Match"
+  if (t > 0) saveHistory([M.historyEntry(match, t, { teamName: team.settings.score ? usName() : '', opponent: team.settings.score ? team.settings.opponent?.trim() ?? '' : '', withScore: team.settings.score }), ...loadHistory()]);
   team.settings.opponent = ''; // a new opponent next match
   team.settings.autoStarters = true;
   saveTeam(team);
@@ -1270,6 +1298,113 @@ $('end-match').addEventListener('click', async () => {
 });
 
 $('summary-close').addEventListener('click', () => $('summary-dialog').close());
+
+// ---------- past matches (owner's wish 2026-12-12) ----------
+// Every ended match, newest first. Tap one for its minutes; the end time can be fixed (the coach forgot to end it)
+// and a match can be deleted. Fixing or deleting the newest match updates the minutes used to suggest the next starters.
+
+const dateText = (ms, withTime = false) =>
+  new Date(ms).toLocaleDateString(lang === 'no' ? 'nb-NO' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: new Date(ms).getFullYear() === new Date().getFullYear() ? undefined : 'numeric', ...(withTime ? { hour: '2-digit', minute: '2-digit' } : {}) });
+const entryTitle = (m) => (m.opponent ? tr('Against {name}', { name: m.opponent }) : tr('Match'));
+
+function renderHistory() {
+  const matches = loadHistory();
+  $('history-empty').hidden = matches.length > 0;
+  $('history-list').replaceChildren(
+    ...matches.map((m) =>
+      el('li', {}, [
+        el('button', { type: 'button', onclick: () => openPastMatch(m.id) }, [
+          el('span', { class: 'h-main' }, [el('span', {}, entryTitle(m)), el('span', {}, m.score ? `${m.score.us}–${m.score.them}` : '')]),
+          el('span', { class: 'h-sub' }, `${dateText(m.endedAt)} · ${fmt(m.lengthMs)}`),
+        ]),
+      ]),
+    ),
+  );
+}
+
+$('to-history').addEventListener('click', () => {
+  renderHistory();
+  show('history');
+});
+$('history-back').addEventListener('click', () => {
+  renderTeam();
+  show('team');
+});
+
+let pastId = null; // the match open in the popup
+const pastMatch = () => loadHistory().find((m) => m.id === pastId);
+
+function openPastMatch(id) {
+  pastId = id;
+  renderPastMatch();
+  $('match-dialog').showModal();
+}
+
+function renderPastMatch() {
+  const m = pastMatch();
+  if (!m) return;
+  $('match-title').textContent = entryTitle(m);
+  $('match-date').textContent = dateText(m.endedAt, true);
+  $('match-score').hidden = !m.score;
+  if (m.score) $('match-score').textContent = `${m.teamName || tr('Us')} ${m.score.us}–${m.score.them} ${m.opponent || tr('Them')}`;
+  const goals = m.events.filter((e) => e.type === 'goal');
+  const scorers = [...new Set(goals.map((e) => e.playerId))].map((id) => {
+    const n = goals.filter((e) => e.playerId === id).length;
+    const name = id === 'og' ? tr('own goal') : id ? goals.find((e) => e.playerId === id).name ?? '?' : tr('not known');
+    return n > 1 ? `${name} (${n})` : name;
+  });
+  $('match-goals').hidden = !scorers.length;
+  $('match-goals').textContent = scorers.length ? tr('Goals: {list}', { list: scorers.join(', ') }) : '';
+  $('match-length').textContent = fmt(m.lengthMs);
+  $('match-players').replaceChildren(
+    ...[...m.players].sort((a, b) => b.ms - a.ms).map((p) => el('li', {}, [el('span', {}, p.name), el('span', { class: 'mins' }, fmt(p.ms))])),
+  );
+  $('match-fix').hidden = m.earliest >= m.lengthMs; // nothing to take off
+}
+
+// Saves a change to one past match (or removes it), and keeps the next starters' minutes in step with the newest match.
+function updateHistory(fn) {
+  const matches = loadHistory();
+  const i = matches.findIndex((m) => m.id === pastId);
+  if (i < 0) return;
+  fn(matches, i);
+  saveHistory(matches);
+  if (i === 0) {
+    if (matches[0]) team.lastMinutes = M.entryMinutes(matches[0]);
+    else delete team.lastMinutes;
+    saveTeam(team);
+  }
+}
+
+$('match-fix').addEventListener('click', async () => {
+  const m = pastMatch();
+  const typed = await ask({
+    title: tr('Fix the end time'),
+    text: tr('The clock said {length}. When did the match really end? Those on the field at the end lose the extra time (530 = 5:30)', { length: fmt(m.lengthMs) }),
+    input: tr('Match time'),
+    value: fmt(m.lengthMs),
+    ok: tr('Save'),
+  });
+  if (typed == null) return;
+  const ms = typedTime(typed);
+  if (ms == null) return toast(tr('Type a time like 50:00 or 5000'));
+  let end;
+  updateHistory((matches, i) => (end = M.correctEnd(matches[i], ms)));
+  if (end > ms) toast(tr('Set to {time}: not before the last substitution or goal', { time: fmt(end) }));
+  renderPastMatch();
+  renderHistory();
+});
+
+$('match-delete').addEventListener('click', async () => {
+  $('match-dialog').close();
+  const sure = await ask({ title: tr('Delete this match?'), text: entryTitle(pastMatch()), ok: tr('Delete'), danger: true });
+  if (!sure) return $('match-dialog').showModal();
+  updateHistory((matches, i) => matches.splice(i, 1));
+  renderHistory();
+  toast(tr('Match deleted'));
+});
+
+$('match-close').addEventListener('click', () => $('match-dialog').close());
 $('summary-dialog').addEventListener('close', () => {
   renderTeam();
   show('team');
@@ -1520,7 +1655,7 @@ function confirmSwap(auto = false) {
   }
   if (messages.length) toast(messages.join('. '));
   if (swap.mode !== 'adhoc') delete match.plan; // done, so the next ones are suggested again
-  if (swap.mode === 'scheduled') M.scheduleNext(match);
+  if (swap.mode === 'scheduled' || (swap.mode === 'adhoc' && team.settings.restartOnSwap)) M.scheduleNext(match);
   if (swap.mode === 'half') M.endBreak(match);
   closeSwap();
 }
@@ -1701,6 +1836,11 @@ async function loadShared(text) {
   if (match) saveMatch(match);
   else clearMatch();
   start();
+  if (shared.open === 'setup') {
+    renderSetup();
+    show('setup');
+    return toast(tr('Match setup loaded. Check it, then tap Finish match setup'));
+  }
   toast(match ? tr('Match loaded. Carry on from here.') : tr('Team loaded.'));
 }
 
